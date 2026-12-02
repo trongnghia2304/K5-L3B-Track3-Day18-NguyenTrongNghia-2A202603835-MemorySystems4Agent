@@ -4,7 +4,7 @@
 
 - Họ và tên: Nguyễn Trọng Nghĩa
 - MSSV: 2A202603835
-- Link repo: https://github.com/trongnghia2304/K5-L3B-Track3-Day18-NguyenTrongNghia-2A202603835-MemorySystems4Agent — commit code đã chạy: commit trên `main` chứa báo cáo này và các log trong `lab/results/` (code `lab/src/` không đổi giữa lúc chạy log và lúc commit).
+- Link repo: https://github.com/trongnghia2304/K5-L3B-Track3-Day18-NguyenTrongNghia-2A202603835-MemorySystems4Agent — commit code đã chạy: `5bc7df5` (chứa code `lab/src/` và các log trong `lab/results/`; commit sau đó chỉ cập nhật báo cáo).
 - Môi trường: Python 3.11.4, Windows 11 Pro, chạy offline (`LAB_FORCE_OFFLINE` không cần; không đặt `LLM_PROVIDER`).
 
 ```powershell
