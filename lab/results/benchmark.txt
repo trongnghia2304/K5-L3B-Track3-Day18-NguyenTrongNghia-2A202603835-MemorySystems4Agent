@@ -1,0 +1,18 @@
+# Day18 Track3 — Memory benchmark (offline)
+
+Compact threshold = 600 tokens, keep recent = 4 messages. Token = estimate_tokens (~4 ký tự/token), không phải hóa đơn API.
+Response quality: quality = 3 × recall_points + 1 × (trả lời có nội dung, không thừa nhận thiếu thông tin) + 1 × (ngắn gọn: 1–60 token ước lượng); chặn trong [0, 5], trung bình trên các câu recall.
+
+## Standard benchmark (10 conversation · 101 lượt · 14 câu recall)
+
+| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall | Response quality | Memory growth (bytes) | Compactions |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 2259 | 10076 | 0.00 | 1.00 | 0 | 0 |
+| Advanced | 2365 | 20228 | 1.00 | 5.00 | 491 | 0 |
+
+## Long-Context Stress benchmark (1 conversation · 16 lượt · 3 câu recall)
+
+| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall | Response quality | Memory growth (bytes) | Compactions |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 2562 | 21158 | 0.00 | 1.00 | 0 | 0 |
+| Advanced | 2603 | 8417 | 1.00 | 5.00 | 304 | 7 |

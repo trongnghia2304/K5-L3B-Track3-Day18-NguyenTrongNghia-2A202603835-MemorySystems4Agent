@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from config import LabConfig, load_config
-from memory_store import estimate_tokens
+from memory_store import answer_from_facts, estimate_tokens, extract_profile_updates, merge_facts
 from model_provider import build_chat_model
 
 
@@ -16,12 +16,12 @@ class SessionState:
 
 
 class BaselineAgent:
-    """TODO CP2: implement Agent A.
+    """Agent A — chỉ nhớ trong một thread (within-session memory).
 
-    Requirements:
-    - Within-session memory only
-    - No persistent `User.md`
-    - Should forget long-term facts across new threads
+    - Lịch sử lưu theo `thread_id` trên RAM; không có `User.md`.
+    - Mỗi lượt "đọc" toàn bộ lịch sử thread (giống LLM nhận full history), nên prompt
+      tăng tuyến tính theo độ dài thread.
+    - Thread mới = lịch sử rỗng → quên fact cũ dù cùng `user_id`.
     """
 
     def __init__(self, config: LabConfig | None = None, force_offline: bool = False) -> None:
@@ -35,7 +35,7 @@ class BaselineAgent:
         self.langchain_agent = None
 
     def reply(self, user_id: str, thread_id: str, message: str) -> dict[str, Any]:
-        """TODO CP2: return the agent response and token accounting.
+        """Return the agent response and token accounting.
 
         Pseudocode:
         - If a live agent exists, call the live path.
@@ -46,15 +46,17 @@ class BaselineAgent:
         - có thể thêm key khác, ví dụ `"prompt_tokens"`, `"mode"`
         """
 
-        raise NotImplementedError
+        if self.langchain_agent is not None:  # live mode (bonus) — chưa bật
+            raise NotImplementedError("Live mode is not implemented for the baseline.")
+        return self._reply_offline(thread_id, message)
 
     def token_usage(self, thread_id: str) -> int:
-        # TODO CP2: return cumulative agent token count for one thread.
-        raise NotImplementedError
+        session = self.sessions.get(thread_id)
+        return session.token_usage if session else 0
 
     def prompt_token_usage(self, thread_id: str) -> int:
-        # TODO CP2: estimate how much prompt context this baseline kept processing.
-        raise NotImplementedError
+        session = self.sessions.get(thread_id)
+        return session.prompt_tokens_processed if session else 0
 
     def compaction_count(self, thread_id: str) -> int:
         # Baseline has no compact memory.
@@ -65,7 +67,7 @@ class BaselineAgent:
         return 0
 
     def _reply_offline(self, thread_id: str, message: str) -> dict[str, Any]:
-        """TODO CP2: implement a simple offline behavior.
+        """Deterministic offline path (no network, no profile file).
 
         Suggested behavior:
         - Store the new user message in the session
@@ -74,7 +76,29 @@ class BaselineAgent:
         - Never remember facts across different thread ids
         """
 
-        raise NotImplementedError
+        session = self.sessions.setdefault(thread_id, SessionState())
+        session.messages.append({"role": "user", "content": message})
+
+        # Prompt của lượt này = toàn bộ lịch sử thread, gồm message hiện tại đúng một lần.
+        prompt_tokens = sum(estimate_tokens(m["content"]) for m in session.messages)
+
+        # "Đọc" fact từ lịch sử của chính thread này (không có nguồn nhớ nào khác).
+        facts: dict[str, str] = {}
+        for item in session.messages:
+            if item["role"] == "user":
+                facts = merge_facts(facts, extract_profile_updates(item["content"]))
+        response = answer_from_facts(message, facts)
+
+        session.messages.append({"role": "assistant", "content": response})
+        turn_tokens = estimate_tokens(message) + estimate_tokens(response)
+        session.token_usage += turn_tokens
+        session.prompt_tokens_processed += prompt_tokens
+        return {
+            "response": response,
+            "mode": "offline",
+            "prompt_tokens": prompt_tokens,
+            "turn_tokens": turn_tokens,
+        }
 
     def _maybe_build_langchain_agent(self):
         """TUỲ CHỌN (bonus live mode) — bỏ qua được nếu chỉ làm offline.

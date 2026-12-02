@@ -1,0 +1,97 @@
+# Bonus B1 + B2 — đối chứng offline
+
+## B1 — Confidence threshold
+
+Confidence từng fact ứng viên trong kịch bản ngoài dataset:
+
+| Câu | Field | Giá trị | Confidence |
+|---|---|---|---:|
+| Mình tên là Bảo Châu. Mình đang sống ở Cần Thơ và làm data scientist. | name | Bảo Châu | 0.95 |
+| Mình tên là Bảo Châu. Mình đang sống ở Cần Thơ và làm data scientist. | location | Cần Thơ | 0.90 |
+| Mình tên là Bảo Châu. Mình đang sống ở Cần Thơ và làm data scientist. | profession | data scientist | 0.90 |
+| Có lẽ tháng sau mình chuyển sang sống ở Đà Lạt. | location | Đà Lạt | 0.50 |
+| Mình đang cân nhắc chuyển sang làm product manager. | profession | product manager | 0.50 |
+| Hình như mình sẽ nuôi một con mèo tên Mướp. | pet | mèo tên Mướp | 0.45 |
+| Món ăn yêu thích là bánh xèo. | favorite_food | bánh xèo | 0.90 |
+| Mình đã chuyển sang sống ở Đà Lạt rồi. | location | Đà Lạt | 0.90 |
+
+| Ngưỡng | Nơi ở | Nghề | Thú cưng | Món ăn | Trả lời ở thread mới | Nơi ở sau khẳng định rõ |
+|---|---|---|---|---|---|---|
+| 0.0 (tắt) | Đà Lạt | product manager | mèo tên Mướp | bánh xèo | - Nơi ở hiện tại: Đà Lạt - Nghề nghiệp hiện tại: product manager - Thú cưng: mèo tên Mướp | Đà Lạt |
+| 0.7 (bật) | Cần Thơ | data scientist | - | bánh xèo | - Nơi ở hiện tại: Cần Thơ - Nghề nghiệp hiện tại: data scientist - Chưa có thông tin: thú cưng | Đà Lạt |
+
+Không làm giảm recall trên dataset (mọi fact dataset có confidence ≥ 0.75):
+
+| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall | Response quality | Memory growth (bytes) | Compactions |
+|---|---:|---:|---:|---:|---:|---:|
+| Standard · ngưỡng 0.0 | 2365 | 20228 | 1.00 | 5.00 | 491 | 0 |
+| Standard · ngưỡng 0.7 | 2365 | 20228 | 1.00 | 5.00 | 491 | 0 |
+| Stress · ngưỡng 0.0 | 2603 | 8417 | 1.00 | 5.00 | 304 | 7 |
+| Stress · ngưỡng 0.7 | 2603 | 8417 | 1.00 | 5.00 | 304 | 7 |
+
+## B2 — Memory decay (logical clock = số lượt user)
+
+Quy tắc: mục của field danh sách (style, interests) bị quên khi `clock - last_seen > window × mentions`; field đơn không decay.
+
+| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall | Response quality | Memory growth (bytes) | Compactions |
+|---|---:|---:|---:|---:|---:|---:|
+| Standard · decay tắt | 2365 | 20228 | 1.00 | 5.00 | 491 | 0 |
+| Standard · window=40 | 2327 | 18848 | 1.00 | 5.00 | 358 | 0 |
+| Standard · window=20 | 2305 | 17818 | 1.00 | 5.00 | 325 | 0 |
+
+### window=40: các mục đã quên (user, clock, mục)
+
+- dungct @ lượt 44: Mối quan tâm kỹ thuật: Python, Mối quan tâm kỹ thuật: AI ứng dụng
+- dungct @ lượt 47: Style trả lời mong muốn: rõ ý
+- dungct @ lượt 56: Style trả lời mong muốn: bullet
+- dungct @ lượt 57: Mối quan tâm kỹ thuật: memory architecture
+- dungct @ lượt 69: Mối quan tâm kỹ thuật: RAG, Mối quan tâm kỹ thuật: evaluation
+- dungct @ lượt 72: Style trả lời mong muốn: so sánh trade-off
+- dungct @ lượt 89: Mối quan tâm kỹ thuật: AI agent, Mối quan tâm kỹ thuật: benchmark memory
+- dungct @ lượt 91: Style trả lời mong muốn: có cấu trúc
+- dungct @ lượt 96: Style trả lời mong muốn: ví dụ thực tế
+
+User.md cuối:
+
+```markdown
+# User Profile
+
+- Tên: DũngCT
+- Nơi ở hiện tại: Huế
+- Nghề nghiệp hiện tại: MLOps engineer
+- Style trả lời mong muốn: ngắn gọn, ví dụ thực chiến, bullet
+- Mối quan tâm kỹ thuật: Python, AI ứng dụng
+- Đồ uống yêu thích: cà phê sữa đá
+- Món ăn yêu thích: mì Quảng
+- Thú cưng: corgi tên Bơ
+```
+
+### window=20: các mục đã quên (user, clock, mục)
+
+- dungct @ lượt 24: Mối quan tâm kỹ thuật: Python, Mối quan tâm kỹ thuật: AI ứng dụng
+- dungct @ lượt 27: Style trả lời mong muốn: rõ ý
+- dungct @ lượt 36: Style trả lời mong muốn: bullet
+- dungct @ lượt 37: Mối quan tâm kỹ thuật: memory architecture
+- dungct @ lượt 49: Mối quan tâm kỹ thuật: RAG, Mối quan tâm kỹ thuật: evaluation
+- dungct @ lượt 50: Style trả lời mong muốn: ví dụ thực chiến
+- dungct @ lượt 52: Style trả lời mong muốn: so sánh trade-off
+- dungct @ lượt 56: Style trả lời mong muốn: ví dụ thực tế
+- dungct @ lượt 69: Mối quan tâm kỹ thuật: AI agent, Mối quan tâm kỹ thuật: benchmark memory
+- dungct @ lượt 71: Style trả lời mong muốn: có cấu trúc
+- dungct @ lượt 89: Mối quan tâm kỹ thuật: Python
+- dungct @ lượt 104: Style trả lời mong muốn: bullet, Style trả lời mong muốn: ví dụ thực chiến
+
+User.md cuối:
+
+```markdown
+# User Profile
+
+- Tên: DũngCT
+- Nơi ở hiện tại: Huế
+- Nghề nghiệp hiện tại: MLOps engineer
+- Style trả lời mong muốn: ngắn gọn
+- Mối quan tâm kỹ thuật: Python, AI ứng dụng
+- Đồ uống yêu thích: cà phê sữa đá
+- Món ăn yêu thích: mì Quảng
+- Thú cưng: corgi tên Bơ
+```
